@@ -1,0 +1,51 @@
+name: Build Executables
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --windowed --name "MathToExcel" app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MathToExcel-Windows
+          path: dist/MathToExcel.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --windowed --name "MathToExcel" app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MathToExcel-Linux
+          path: dist/MathToExcel
+
+  upload-to-release:
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'release'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            MathToExcel-Windows/MathToExcel.exe \
+            MathToExcel-Linux/MathToExcel \
+            --repo "${{ github.repository }}"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
